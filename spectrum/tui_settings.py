@@ -12,9 +12,10 @@ from collections import OrderedDict
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
 
 FIELDS = OrderedDict([
-    ("provider", ("choice", ["huggingface", "gemini", "amd"])),
+    ("provider", ("choice", ["huggingface", "gemini", "amd", "anthropic"])),
     ("api_key", ("string",)),
     ("gemini_model", ("choice", ["gemini-2.5-pro", "gemini-2.5-flash"])),
+    ("anthropic_model", ("choice", ["claude-opus-4-7", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"])),
     ("temperature", ("float", (0.0, 2.0))),
     ("max_tokens_per_request", ("int", (1, 128000))),
     ("final_model_id", ("string",)),

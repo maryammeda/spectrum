@@ -17,6 +17,12 @@ except ImportError:
     genai = None
     types = None
 
+# Anthropic is optional – only imported when actually needed
+try:
+    import anthropic
+except ImportError:
+    anthropic = None
+
 # ----------------------------------------------------------------------
 # LobsterTrap proxy integration
 # ----------------------------------------------------------------------
@@ -87,6 +93,23 @@ def _init_gemini(config):
         )
     client = genai.Client(api_key=api_key)
     return client
+
+# ----------------------------------------------------------------------
+# Anthropic setup
+# ----------------------------------------------------------------------
+def _init_anthropic(config):
+    if anthropic is None:
+        raise RuntimeError(
+            "anthropic is not installed. "
+            "Run: pip install anthropic"
+        )
+    api_key = config.get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "Anthropic provider selected but no api_key set. "
+            "Use Settings to add your key, or export ANTHROPIC_API_KEY."
+        )
+    return anthropic.Anthropic(api_key=api_key)
 
 # ----------------------------------------------------------------------
 # Core call – all providers
@@ -207,6 +230,66 @@ def generate(
                     return "Error: 402"
                 time.sleep(5 * (2 ** attempt))
         return "Error: HF API Timeout"
+
+    # ---------- Anthropic ----------
+    if provider == "anthropic":
+        client = _init_anthropic(config)
+        model_name = model_id or config.get("anthropic_model", "claude-opus-4-7")
+
+        system_parts = []
+        conversation = []
+        for msg in messages:
+            role = msg["role"]
+            content = msg["content"]
+            if role == "system":
+                system_parts.append(content)
+            elif role in ("user", "assistant"):
+                conversation.append({"role": role, "content": content})
+
+        # Cache the system prompt — meaningful cost reduction on repeated
+        # agent calls that share the same large directives block.
+        system_param = None
+        if system_parts:
+            system_param = [{
+                "type": "text",
+                "text": "\n\n".join(system_parts),
+                "cache_control": {"type": "ephemeral"},
+            }]
+
+        # Anthropic requires the first message in the conversation to be
+        # from the user. Synthesise a minimal user turn if needed.
+        if not conversation or conversation[0]["role"] != "user":
+            conversation.insert(0, {"role": "user", "content": "Begin."})
+
+        request_kwargs = {
+            "model": model_name,
+            "messages": conversation,
+            "max_tokens": mtokens,
+            "temperature": temp,
+        }
+        if system_param is not None:
+            request_kwargs["system"] = system_param
+
+        for attempt in range(retries):
+            try:
+                with console.status("[bold cyan]Agent Cognition (Anthropic)...", spinner="line"):
+                    response = client.messages.create(**request_kwargs)
+                text_parts = []
+                for block in response.content:
+                    if getattr(block, "type", None) == "text":
+                        text_parts.append(block.text)
+                return "".join(text_parts)
+            except Exception as e:
+                err_str = str(e).lower()
+                if "401" in err_str or "authentication" in err_str or "invalid_api_key" in err_str:
+                    return "Error: Invalid Anthropic API Key"
+                if "402" in err_str or "credit" in err_str or "billing" in err_str:
+                    return "Error: 402"
+                if "rate" in err_str or "429" in err_str or "overloaded" in err_str:
+                    console.print("[bold red]Anthropic rate-limited or overloaded.[/bold red]")
+                console.print(f"[yellow]Anthropic attempt {attempt+1} failed: {e}[/yellow]")
+                time.sleep(5 * (2 ** attempt))
+        return "Error: Anthropic API Timeout"
 
     # ---------- AMD ----------
     if provider == "amd":

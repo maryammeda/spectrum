@@ -20,7 +20,7 @@
 
 Spectrum is an agentic cybersecurity platform created by **Roland Poon**, **William Jiang**, and **Eman Mirza**. It runs a fully autonomous Red Team agent that attacks and a Blue Team agent that defends — simultaneously — powered by large language models. Every action is inspected in real time by **LobsterTrap**, Spectrum's built-in guardrail engine.
 
-Spectrum supports **Google Gemini**, **HuggingFace Inference API**, and **AMD Cloud** as LLM providers. It is built with Python and runs on most systems including macOS, Windows, and Debian or Ubuntu distributions including Kali Linux. The tool is lightweight and can be configured to use a local SQLite database and local cybersecurity tools such as Tshark, Wireshark, and John the Ripper. Wordlists are included.
+Spectrum supports **Google Gemini**, **HuggingFace Inference API**, **AMD Cloud**, and **Anthropic Claude** as LLM providers. It is built with Python and runs on most systems including macOS, Windows, and Debian or Ubuntu distributions including Kali Linux. The tool is lightweight and can be configured to use a local SQLite database and local cybersecurity tools such as Tshark, Wireshark, and John the Ripper. Wordlists are included.
 
 ![macOS](https://img.shields.io/badge/Platform-macOS-black)
 ![Windows](https://img.shields.io/badge/Platform-Windows-blue?logo=microsoft)
@@ -141,6 +141,9 @@ echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxx" > .env
 
 # AMD Cloud
 echo "AMD_API_KEY=your_key_here" > .env
+
+# Anthropic Claude
+echo "ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxx" > .env
 ```
 
 You can always download or write your own skills and import them into the `tutorials/` folder — the AI will follow them as operational directives.
@@ -207,7 +210,7 @@ spectrum/
 ├── redteamer.py                   # Offensive agent logic
 ├── blueteamer.py                  # Defensive agent (Sentinel + patcher)
 ├── tools.py                       # Tool implementations (shell, HTTP, file I/O, patch engine)
-├── providers.py                   # Unified LLM provider (Gemini / HuggingFace / AMD)
+├── providers.py                   # Unified LLM provider (Gemini / HuggingFace / AMD / Anthropic)
 ├── audit.py                       # Audit trail and access control
 ├── lab.py                         # Intentionally vulnerable Flask app (test target)
 ├── config.json                    # Model IDs and provider settings
@@ -245,6 +248,8 @@ def ai_call(messages, config):
         return gemini_ai_call(messages, config)
     elif provider == "amd":
         return amd_ai_call(messages, config)
+    elif provider == "anthropic":
+        return anthropic_ai_call(messages, config)
     else:
         return huggingface_ai_call(messages, config)
 ```

@@ -5,3 +5,4 @@ pyxtermjs
 flask
 flask-cors
 google-genai
+anthropic
